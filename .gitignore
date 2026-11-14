@@ -1,0 +1,22 @@
+# Raw & derived CMS datasets (large public files; download from data.cms.gov)
+data/*.csv
+data/*.parquet
+*.sas7bdat
+*.sas7bcat
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# SAS temporary & log files
+*.log
+*.lst
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
