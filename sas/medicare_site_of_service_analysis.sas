@@ -1,0 +1,59 @@
+/*=============================================================================
+  ASDS 5301 FINAL PROJECT - COMPLETE STATISTICAL & VISUALIZATION PIPELINE
+  Title:    Same Procedure, Different Price: Medicare Site-of-Service
+            Payments in Texas
+  Course:   ASDS 5301 
+  Team:     Tajwar Fahmid, Shreya Silwal, Sejal Dulal
+
+  HOW TO RUN
+    1. Upload to your SAS Studio home folder:
+         - the CMS Texas CSV (Medicare Physician & Other Practitioners by
+           Provider and Service, 2024, filtered to Texas, 28 columns)
+         - hcpcs_embedding_50.csv  (created by make_embedding.py, Python /
+           scikit-learn: TF-IDF + Truncated SVD of HCPCS descriptions,
+           50 dimensions, random seed 5301)
+    2. Change the three paths below to YOUR SAS user folder.
+    3. First run only: uncomment SECTION 0 to build proj.cms_tx_clean.
+    4. Run the whole program. Every table and figure in the report is
+       produced here (sections are labelled to match the report).
+=============================================================================*/
+
+%LET home  = /home/u64591785;                      /* <-- change me */
+%LET rawfile = &home/medicare_tx_full.csv;            /* <-- change me */
+%LET embfile = &home/hcpcs_embedding_50.csv;          /* <-- change me */
+%LET ndim    = 50;   /* number of embedding dimensions */
+
+LIBNAME proj "&home";
+
+OPTIONS NODATE NONUMBER;
+ODS GRAPHICS ON / RESET=ALL IMAGEFMT=PNG WIDTH=7.5IN HEIGHT=4.8IN ANTIALIASMAX=5000;
+
+
+/*=============================================================================
+  SECTION 0 (FIRST RUN ONLY): IMPORT CMS CSV AND STANDARDIZE COLUMN NAMES
+  Uncomment this block the first time. It saves proj.cms_tx_clean so later
+  runs skip the ~10 minute import.
+=============================================================================*/
+/*
+PROC IMPORT DATAFILE="&rawfile" OUT=work.raw DBMS=CSV REPLACE;
+    GUESSINGROWS=MAX;
+RUN;
+
+DATA proj.cms_tx_clean;
+    SET work.raw(RENAME=(
+        Rndrng_NPI          = npi
+        HCPCS_Cd            = hcpcs_code
+        HCPCS_Desc          = hcpcs_desc
+        HCPCS_Drug_Ind      = is_drug
+        Place_Of_Srvc       = setting
+        Tot_Benes           = total_benes
+        Tot_Srvcs           = total_services
+        Avg_Sbmtd_Chrg      = submitted_charge
+        Avg_Mdcr_Alowd_Amt  = allowed_amount
+        Avg_Mdcr_Pymt_Amt   = medicare_payment
+        Avg_Mdcr_Stdzd_Amt  = std_payment
+        Rndrng_Prvdr_RUCA   = ruca_code
+        Rndrng_Prvdr_Ent_Cd = entity_type
+        Rndrng_Prvdr_Type   = specialty));
+RUN;
+*/
