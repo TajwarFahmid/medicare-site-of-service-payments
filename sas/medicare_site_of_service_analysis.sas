@@ -57,3 +57,30 @@ DATA proj.cms_tx_clean;
         Rndrng_Prvdr_Type   = specialty));
 RUN;
 */
+
+
+
+/*=============================================================================
+  SECTION 1: RAW EDA & PAIRED DATASET PREPROCESSING
+=============================================================================*/
+/* 1A. Summary statistics and frequencies on raw Texas claims (N = 686,647) */
+TITLE1 "EDA 1A: Raw Texas Provider-Service Summary Statistics";
+PROC MEANS DATA=proj.cms_tx_clean N NMISS MEAN STD MEDIAN Q1 Q3 MIN MAX MAXDEC=2;
+    VAR total_benes total_services submitted_charge allowed_amount medicare_payment std_payment;
+RUN;
+
+TITLE1 "EDA 1B: Raw Texas Frequencies by Setting, Drug Status & Entity Type";
+PROC FREQ DATA=proj.cms_tx_clean;
+    TABLES setting is_drug entity_type / MISSING;
+RUN;
+
+/* 1B. Filter to valid positive records in Facility (F) or Office (O) */
+DATA work.cms_tx_valid;
+    SET proj.cms_tx_clean;
+    WHERE setting IN ('F', 'O')
+      AND NOT MISSING(hcpcs_code)
+      AND total_services > 0
+      AND submitted_charge > 0
+      AND allowed_amount > 0
+      AND medicare_payment > 0;
+RUN;
