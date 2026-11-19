@@ -84,3 +84,34 @@ DATA work.cms_tx_valid;
       AND allowed_amount > 0
       AND medicare_payment > 0;
 RUN;
+
+/* 1C. Compute service-weighted averages per (HCPCS code, setting) and keep paired codes */
+PROC SQL;
+    CREATE TABLE work.code_setting_agg AS
+    SELECT 
+        hcpcs_code,
+        MAX(hcpcs_desc) AS hcpcs_desc,
+        MAX(is_drug) AS is_drug,
+        setting,
+        COUNT(*) AS n_providers,
+        SUM(total_benes) AS sum_benes,
+        SUM(total_services) AS sum_services,
+        SUM(submitted_charge * total_services) / SUM(total_services) AS w_submitted_charge,
+        SUM(allowed_amount * total_services)   / SUM(total_services) AS w_allowed_amount,
+        SUM(medicare_payment * total_services) / SUM(total_services) AS w_medicare_payment
+    FROM work.cms_tx_valid
+    GROUP BY hcpcs_code, setting;
+
+    CREATE TABLE work.paired_codes AS
+    SELECT hcpcs_code
+    FROM work.code_setting_agg
+    GROUP BY hcpcs_code
+    HAVING COUNT(DISTINCT setting) = 2;
+
+    CREATE TABLE work.analytic_long AS
+    SELECT a.*
+    FROM work.code_setting_agg AS a
+    INNER JOIN work.paired_codes AS p
+        ON a.hcpcs_code = p.hcpcs_code
+    ORDER BY a.hcpcs_code, a.setting;
+QUIT;
