@@ -115,3 +115,27 @@ PROC SQL;
         ON a.hcpcs_code = p.hcpcs_code
     ORDER BY a.hcpcs_code, a.setting;
 QUIT;
+
+/* 1D. Add service categories, charge markup, and log-transformed outcomes (N = 2,418) */
+DATA proj.analytic_long;
+    SET work.analytic_long;
+    LENGTH service_cat $15 setting_label $10;
+    
+    setting_label = IFC(setting = 'F', 'Facility', 'Office');
+    
+    num_code = INPUT(SUBSTR(STRIP(hcpcs_code), 1, 5), ?? 8.);
+    IF NOT MISSING(num_code) THEN DO;
+        IF 10021 <= num_code <= 69990 THEN service_cat = 'Surgery';
+        ELSE IF 70010 <= num_code <= 79999 THEN service_cat = 'Radiology';
+        ELSE IF 80047 <= num_code <= 89398 THEN service_cat = 'Pathology/Lab';
+        ELSE IF 90281 <= num_code <= 99607 THEN service_cat = 'Medicine';
+        ELSE service_cat = 'Other';
+    END;
+    ELSE service_cat = 'Other';
+
+    markup      = w_submitted_charge / w_allowed_amount;
+    log_markup  = LOG(markup);
+    log_payment = LOG(w_medicare_payment);
+    
+    DROP num_code;
+RUN;
