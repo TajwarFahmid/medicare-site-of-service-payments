@@ -139,3 +139,39 @@ DATA proj.analytic_long;
     
     DROP num_code;
 RUN;
+
+/* 1E. Reshape to wide paired table (1 row per HCPCS code, n = 1,209) */
+PROC SQL;
+    CREATE TABLE proj.analytic_wide AS
+    SELECT 
+        f.hcpcs_code,
+        f.hcpcs_desc,
+        f.service_cat,
+        f.is_drug,
+        f.n_providers AS providers_F,
+        o.n_providers AS providers_O,
+        f.sum_services AS services_F,
+        o.sum_services AS services_O,
+        f.w_medicare_payment AS pymt_F,
+        o.w_medicare_payment AS pymt_O,
+        (f.w_medicare_payment - o.w_medicare_payment) AS diff_pymt_raw,
+        f.log_payment AS log_pymt_F,
+        o.log_payment AS log_pymt_O,
+        (f.log_payment - o.log_payment) AS diff_pymt_log,
+        f.markup AS markup_F,
+        o.markup AS markup_O,
+        f.log_markup AS log_markup_F,
+        o.log_markup AS log_markup_O
+    FROM proj.analytic_long (WHERE=(setting='F')) AS f
+    INNER JOIN proj.analytic_long (WHERE=(setting='O')) AS o
+        ON f.hcpcs_code = o.hcpcs_code
+    ORDER BY f.hcpcs_code;
+QUIT;
+
+/* 1F. Paired dataset summary checks */
+TITLE1 "EDA 2A: Paired Summary by Setting (N = 2,418 Rows Across 1,209 Codes)";
+PROC MEANS DATA=proj.analytic_long N MEAN STD MEDIAN Q1 Q3 MIN MAX MAXDEC=2;
+    CLASS setting_label;
+    VAR w_submitted_charge w_allowed_amount w_medicare_payment markup log_markup log_payment;
+RUN;
+
