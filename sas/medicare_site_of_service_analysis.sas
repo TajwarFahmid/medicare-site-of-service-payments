@@ -175,3 +175,37 @@ PROC MEANS DATA=proj.analytic_long N MEAN STD MEDIAN Q1 Q3 MIN MAX MAXDEC=2;
     VAR w_submitted_charge w_allowed_amount w_medicare_payment markup log_markup log_payment;
 RUN;
 
+
+/*=============================================================================
+  SECTION 2: QUESTION 1 - FACILITY VS. OFFICE MEDICARE PAYMENT (n = 1,209)
+=============================================================================*/
+TITLE1 "Q1A: Normality Diagnostics & Wilcoxon Signed-Rank Test";
+PROC UNIVARIATE DATA=proj.analytic_wide NORMAL;
+    VAR diff_pymt_raw diff_pymt_log;
+    HISTOGRAM diff_pymt_raw diff_pymt_log / NORMAL;
+    QQPLOT diff_pymt_raw diff_pymt_log / NORMAL(MU=EST SIGMA=EST);
+RUN;
+
+TITLE1 "Q1B: Paired t-Test & 95% Confidence Intervals";
+PROC TTEST DATA=proj.analytic_wide H0=0;
+    VAR diff_pymt_raw diff_pymt_log;
+RUN;
+
+DATA work.q1_direction;
+    SET proj.analytic_wide;
+    facility_lower = (diff_pymt_raw < 0);
+RUN;
+
+TITLE1 "Q1C: Share of Codes with Lower Facility Payment & Effect Sizes";
+PROC FREQ DATA=work.q1_direction;
+    TABLES facility_lower;
+RUN;
+
+PROC SQL;
+    SELECT 
+        MEAN(diff_pymt_raw) / STD(diff_pymt_raw) AS cohens_dz_raw FORMAT=6.3,
+        MEAN(diff_pymt_log) / STD(diff_pymt_log) AS cohens_dz_log FORMAT=6.3,
+        (EXP(MEAN(diff_pymt_log)) - 1) * 100     AS pct_diff_mean FORMAT=6.2
+    FROM proj.analytic_wide;
+QUIT;
+
