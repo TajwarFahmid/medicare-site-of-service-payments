@@ -209,3 +209,21 @@ PROC SQL;
     FROM proj.analytic_wide;
 QUIT;
 
+
+/*=============================================================================
+  SECTION 3: QUESTION 2 - CHARGE MARKUP BY SETTING & SERVICE CATEGORY
+=============================================================================*/
+TITLE1 "Q2A: Charge Markup Summary by Service Category & Setting";
+PROC MEANS DATA=proj.analytic_long N MEDIAN Q1 Q3 MEAN STD MAXDEC=2;
+    CLASS service_cat setting;
+    VAR markup log_markup;
+RUN;
+
+TITLE1 "Q2B: Two-Way ANOVA on Log Charge Markup with Interaction";
+PROC GLM DATA=proj.analytic_long PLOTS=DIAGNOSTICS;
+    CLASS setting service_cat;
+    MODEL log_markup = setting service_cat setting*service_cat / SS3;
+    LSMEANS setting*service_cat / SLICE=service_cat;
+    LSMEANS service_cat / ADJUST=TUKEY PDIFF CL ALPHA=0.05;
+RUN;
+QUIT;
