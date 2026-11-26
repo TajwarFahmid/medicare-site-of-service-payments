@@ -227,3 +227,36 @@ PROC GLM DATA=proj.analytic_long PLOTS=DIAGNOSTICS;
     LSMEANS service_cat / ADJUST=TUKEY PDIFF CL ALPHA=0.05;
 RUN;
 QUIT;
+
+DATA work.q2_nonp;
+    SET proj.analytic_long;
+    LENGTH group $20;
+    group = CATX('-', service_cat, setting);
+RUN;
+
+TITLE1 "Q2C: Kruskal-Wallis Test Across All Setting-Category Groups";
+PROC NPAR1WAY DATA=work.q2_nonp WILCOXON;
+    CLASS group;
+    VAR log_markup;
+RUN;
+
+PROC SORT DATA=work.q2_nonp;
+    BY service_cat;
+RUN;
+
+TITLE1 "Q2D: Within-Category Wilcoxon Tests (Facility vs. Office)";
+PROC NPAR1WAY DATA=work.q2_nonp WILCOXON;
+    BY service_cat;
+    CLASS setting;
+    VAR log_markup;
+RUN;
+
+TITLE1 "Q2E: Sensitivity Two-Way ANOVA Excluding 'Other' Category (n = 2,188)";
+PROC GLM DATA=proj.analytic_long;
+    WHERE service_cat NE 'Other';
+    CLASS setting service_cat;
+    MODEL log_markup = setting service_cat setting*service_cat / SS3;
+    LSMEANS setting*service_cat / SLICE=service_cat;
+RUN;
+QUIT;
+
