@@ -260,3 +260,48 @@ PROC GLM DATA=proj.analytic_long;
 RUN;
 QUIT;
 
+
+/*=============================================================================
+  SECTION 4: QUESTION 3 - SETTING & HIGH-MARKUP ASSOCIATION
+=============================================================================*/
+PROC MEANS DATA=proj.analytic_long NOPRINT;
+    VAR markup;
+    OUTPUT OUT=work.med_out MEDIAN=med_markup;
+RUN;
+
+DATA _NULL_;
+    SET work.med_out;
+    CALL SYMPUTX('med_markup', med_markup);
+RUN;
+
+DATA work.q3;
+    SET proj.analytic_long;
+    WHERE NOT MISSING(markup);
+    LENGTH high $4 Markup_Tier $26;
+    high_num = (markup > &med_markup);
+    IF high_num = 1 THEN DO;
+        high = 'High';
+        Markup_Tier = 'High Markup (> Median)';
+    END;
+    ELSE DO;
+        high = 'Low';
+        Markup_Tier = 'Normal Markup (<= Median)';
+    END;
+RUN;
+
+TITLE1 "Q3A: High-Markup Proportions by Setting";
+PROC SQL;
+    SELECT 
+        setting,
+        COUNT(*) AS n,
+        SUM(high_num) AS n_high,
+        COUNT(*) - SUM(high_num) AS n_low,
+        MEAN(high_num) AS p_high FORMAT=PERCENT8.2
+    FROM work.q3
+    GROUP BY setting;
+QUIT;
+
+TITLE1 "Q3B: Chi-Squared Test, Risk Difference & Odds Ratio";
+PROC FREQ DATA=work.q3;
+    TABLES setting * high / CHISQ EXPECTED RELRISK RISKDIFF(EQUAL VAR=NULL) NOCOL NOPERCENT;
+RUN;
