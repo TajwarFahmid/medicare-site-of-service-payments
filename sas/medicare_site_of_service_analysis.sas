@@ -305,3 +305,17 @@ TITLE1 "Q3B: Chi-Squared Test, Risk Difference & Odds Ratio";
 PROC FREQ DATA=work.q3;
     TABLES setting * high / CHISQ EXPECTED RELRISK RISKDIFF(EQUAL VAR=NULL) NOCOL NOPERCENT;
 RUN;
+
+PROC SQL;
+    CREATE TABLE work.q3_pairs AS
+    SELECT f.hcpcs_code, f.high AS high_F, o.high AS high_O
+    FROM work.q3 (WHERE=(setting='F')) AS f
+    INNER JOIN work.q3 (WHERE=(setting='O')) AS o
+        ON f.hcpcs_code = o.hcpcs_code;
+QUIT;
+
+TITLE1 "Q3C: McNemar's Test for Paired Proportions";
+PROC FREQ DATA=work.q3_pairs;
+    TABLES high_F * high_O / AGREE NOROW NOCOL NOPERCENT;
+RUN;
+
