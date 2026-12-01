@@ -319,3 +319,69 @@ PROC FREQ DATA=work.q3_pairs;
     TABLES high_F * high_O / AGREE NOROW NOCOL NOPERCENT;
 RUN;
 
+
+/*=============================================================================
+  SECTION 5: QUESTION 4 - REGRESSION, TEXT EMBEDDINGS & FIXED EFFECTS
+=============================================================================*/
+/* 5A. Import 50-dim procedure text embedding and merge onto provider-level claims */
+PROC IMPORT DATAFILE="&embfile" OUT=proj.emb50 DBMS=CSV REPLACE;
+    GUESSINGROWS=MAX;
+RUN;
+
+/* Auto-detect the provider specialty column name in proj.cms_tx_clean */
+PROC SQL NOPRINT;
+    SELECT name INTO :spec_col TRIMMED
+    FROM DICTIONARY.COLUMNS
+    WHERE libname = 'PROJ'
+      AND memname = 'CMS_TX_CLEAN'
+      AND (UPCASE(name) LIKE '%SPEC%' OR UPCASE(name) LIKE '%PRVDR_TYPE%');
+QUIT;
+%PUT NOTE: Detected specialty column = &spec_col;
+
+%MACRO emblist;
+    %DO i = 1 %TO &ndim; emb&i %END;
+%MEND;
+
+PROC SQL;
+    CREATE TABLE work.merged (DROP=emb_code) AS
+    SELECT r.*, e.*
+    FROM proj.cms_tx_clean AS r
+    LEFT JOIN proj.emb50 (RENAME=(HCPCS_Cd=emb_code)) AS e
+        ON r.hcpcs_code = e.emb_code;
+QUIT;
+
+/* 5B. Engineer model features and 60/20/20 provider-grouped (NPI) split */
+DATA work.model_data;
+    SET work.merged;
+    WHERE medicare_payment > 0 AND total_benes > 0 AND setting IN ('F', 'O');
+
+    log_pay  = LOG(medicare_payment);
+    facility = (setting = 'F');
+
+    LENGTH service_cat $15;
+    num_code = INPUT(SUBSTR(STRIP(hcpcs_code), 1, 5), ?? 8.);
+    IF NOT MISSING(num_code) THEN DO;
+        IF 10021 <= num_code <= 69990 THEN service_cat = 'Surgery';
+        ELSE IF 70010 <= num_code <= 79999 THEN service_cat = 'Radiology';
+        ELSE IF 80047 <= num_code <= 89398 THEN service_cat = 'Pathology/Lab';
+        ELSE IF 90281 <= num_code <= 99607 THEN service_cat = 'Medicine';
+        ELSE service_cat = 'Other';
+    END;
+    ELSE service_cat = 'Other';
+
+    rural         = (INPUT(CATS(ruca_code), ?? BEST12.) >= 4);
+    individual    = (entity_type = 'I');
+    log_benes     = LOG(total_benes);
+    log_srv_per_b = LOG(total_services / total_benes);
+
+    /* Group split by second-to-last NPI digit so providers never overlap splits */
+    LENGTH role $5;
+    npi_num = INPUT(CATS(npi), ?? 20.);
+    d = MOD(FLOOR(npi_num / 10), 10);
+    IF      d <= 5 THEN role = 'TRAIN';
+    ELSE IF d <= 7 THEN role = 'VALID';
+    ELSE                role = 'TEST';
+
+    KEEP npi hcpcs_code log_pay facility service_cat &spec_col
+         rural individual log_benes log_srv_per_b role %emblist;
+RUN;
