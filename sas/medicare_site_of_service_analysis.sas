@@ -385,3 +385,57 @@ DATA work.model_data;
     KEEP npi hcpcs_code log_pay facility service_cat &spec_col
          rural individual log_benes log_srv_per_b role %emblist;
 RUN;
+
+/* 5C. Macro to fit nested linear models (M1-M5) and LASSO (M6) */
+%MACRO fit(id, label, effects, sel=none);
+    TITLE1 "Q4: &label";
+    PROC GLMSELECT DATA=work.model_data;
+        PARTITION ROLEVAR=role(TRAIN='TRAIN' VALIDATE='VALID' TEST='TEST');
+        CLASS service_cat &spec_col / PARAM=REFERENCE;
+        MODEL log_pay = &effects / SELECTION=&sel;
+        OUTPUT OUT=work.p&id(KEEP=role log_pay pred) PREDICTED=pred;
+    RUN;
+
+    PROC SQL;
+        CREATE TABLE work.m&id AS
+        SELECT "&label" AS model LENGTH=45,
+               role,
+               COUNT(*) AS n,
+               1 - SUM((log_pay - pred)**2) /
+                   (SUM(log_pay**2) - COUNT(*) * MEAN(log_pay)**2) AS R2,
+               SQRT(MEAN((log_pay - pred)**2)) AS RMSE
+        FROM work.p&id
+        GROUP BY role;
+    QUIT;
+%MEND;
+
+%fit(1, M1 Setting only, facility);
+%fit(2, M2 + Service category, facility service_cat);
+%fit(3, M3 + Specialty rural entity volume,
+     facility service_cat &spec_col rural individual log_benes log_srv_per_b);
+%fit(4, M4 + Setting x Category,
+     facility service_cat facility*service_cat &spec_col rural individual
+     log_benes log_srv_per_b);
+%fit(5, M5 + Embedding,
+     facility service_cat facility*service_cat &spec_col rural individual
+     log_benes log_srv_per_b %emblist);
+%fit(6, M6 LASSO feature selection,
+     facility service_cat facility*service_cat &spec_col rural individual
+     log_benes log_srv_per_b %emblist,
+     sel=lasso(choose=validate stop=none));
+
+DATA work.comparison;
+    SET work.m1 work.m2 work.m3 work.m4 work.m5 work.m6;
+RUN;
+
+TITLE1 "Q4A: Model Performance on Held-Out TEST Providers";
+PROC PRINT DATA=work.comparison(WHERE=(role='TEST')) NOOBS LABEL;
+    VAR model n R2 RMSE;
+    FORMAT R2 6.3 RMSE 6.3;
+RUN;
+
+TITLE1 "Q4B: Overfitting Check Across Train / Validation / Test Splits";
+PROC PRINT DATA=work.comparison NOOBS;
+    VAR model role n R2 RMSE;
+    FORMAT R2 6.3 RMSE 6.3;
+RUN;
