@@ -439,3 +439,24 @@ PROC PRINT DATA=work.comparison NOOBS;
     VAR model role n R2 RMSE;
     FORMAT R2 6.3 RMSE 6.3;
 RUN;
+
+/* 5D. Unadjusted facility effect across ALL records (report: beta = +0.51) */
+TITLE1 "Q4B2: Unadjusted Facility Effect Across All Records";
+PROC REG DATA=work.model_data;
+    MODEL log_pay = facility;
+RUN;
+QUIT;
+
+/* 5E. Procedure fixed-effects regression (report: beta = -0.514).
+       ABSORB requires the data sorted by the absorbed variable. */
+PROC SORT DATA=work.model_data OUT=work.fe_sorted;
+    BY hcpcs_code;
+RUN;
+
+TITLE1 "Q4C: Procedure Fixed-Effects Regression (Absorbing HCPCS_Code)";
+PROC GLM DATA=work.fe_sorted;
+    ABSORB hcpcs_code;
+    CLASS &spec_col;
+    MODEL log_pay = facility &spec_col rural individual log_benes log_srv_per_b / SOLUTION;
+RUN;
+QUIT;
