@@ -460,3 +460,25 @@ PROC GLM DATA=work.fe_sorted;
     MODEL log_pay = facility &spec_col rural individual log_benes log_srv_per_b / SOLUTION;
 RUN;
 QUIT;
+
+/* 5F. Provider-clustered SEs. Every regressor, including the specialty
+       dummies, is demeaned within procedure so SURVEYREG reproduces the
+       absorbed (fixed-effects) coefficients exactly. */
+PROC TRANSREG DATA=work.fe_sorted DESIGN;
+    MODEL CLASS(&spec_col / ZERO=FIRST);
+    ID npi hcpcs_code log_pay facility rural individual log_benes log_srv_per_b;
+    OUTPUT OUT=work.fe_dum(DROP=_TYPE_ _NAME_ Intercept);
+RUN;
+
+PROC STDIZE DATA=work.fe_dum OUT=work.fe_demeaned METHOD=MEAN;
+    BY hcpcs_code;
+    VAR log_pay facility rural individual log_benes log_srv_per_b &_trgind;
+RUN;
+
+TITLE1 "Q4D: Provider-Clustered Regression on Fully Demeaned Data";
+PROC SURVEYREG DATA=work.fe_demeaned;
+    CLUSTER npi;
+    MODEL log_pay = facility &_trgind rural individual log_benes log_srv_per_b
+          / NOINT SOLUTION CLPARM;
+RUN;
+
