@@ -482,3 +482,50 @@ PROC SURVEYREG DATA=work.fe_demeaned;
           / NOINT SOLUTION CLPARM;
 RUN;
 
+
+/*=============================================================================
+  SECTION 6: PUBLICATION-READY FIGURES FOR REPORT & SLIDES (300 DPI)
+=============================================================================*/
+/* Figure 1: Service Category Composition (EDA) */
+TITLE1 "Figure 1: Distribution of Paired Texas HCPCS Procedures by Service Category (N = 1,209)";
+PROC SGPLOT DATA=proj.analytic_wide;
+    HBAR service_cat / CATEGORYORDER=RESPASC DATALABEL DATASKIN=NONE
+                       FILLATTRS=(COLOR=CX2B5C8F);
+    XAXIS LABEL="Number of Paired HCPCS Procedure Codes" GRID;
+    YAXIS LABEL="CPT / HCPCS Service Category";
+RUN;
+
+/* Figure 2: Paired Payment Scatterplot on Log10 Scale with Parity Line (Q1) */
+DATA work.plot_q1_scatter;
+    SET proj.analytic_wide;
+    LENGTH Direction $28;
+    IF diff_pymt_raw < 0 THEN Direction = "Facility < Office (79.2%)";
+    ELSE Direction = "Facility >= Office (20.8%)";
+    IF _N_ = 1 THEN DO; line_x = 0.01; line_y = 0.01; END;
+    ELSE IF _N_ = 2 THEN DO; line_x = 10000; line_y = 10000; END;
+RUN;
+
+TITLE1 "Figure 2: Facility vs. Office Weighted Medicare Payment (1,209 Paired Procedures)";
+TITLE2 "Dashed Line Indicates Equal Payment (Parity); Points Below Indicate Lower Facility Pay";
+PROC SGPLOT DATA=work.plot_q1_scatter;
+    SCATTER X=pymt_O Y=pymt_F / GROUP=Direction 
+            MARKERATTRS=(SYMBOL=CIRCLEFILLED SIZE=5) TRANSPARENCY=0.35;
+    SERIES X=line_x Y=line_y / LINEATTRS=(PATTERN=DASH COLOR=BLACK THICKNESS=1.5)
+           LEGENDLABEL="Equal Payment (Parity)";
+    XAXIS TYPE=LOG LOGBASE=10 LABEL="Office Weighted Medicare Payment ($, Log Scale)" GRID;
+    YAXIS TYPE=LOG LOGBASE=10 LABEL="Facility Weighted Medicare Payment ($, Log Scale)" GRID;
+    KEYLEGEND / TITLE="Site-of-Service Differential" LOCATION=INSIDE POSITION=TOPLEFT;
+RUN;
+
+/* Figure 3: Histogram + Normal/KDE Curves of Log Paired Differences (Q1) */
+TITLE1 "Figure 3: Distribution of Log Paired Payment Differences [log(Facility) - log(Office)]";
+TITLE2 "Vertical Reference Line at 0 (No Payment Difference)";
+PROC SGPLOT DATA=proj.analytic_wide;
+    HISTOGRAM diff_pymt_log / BINWIDTH=0.12 FILLATTRS=(COLOR=CX4C72B0) TRANSPARENCY=0.25;
+    DENSITY diff_pymt_log / TYPE=NORMAL LINEATTRS=(COLOR=CXC44E52 THICKNESS=2 PATTERN=DASH);
+    DENSITY diff_pymt_log / TYPE=KERNEL LINEATTRS=(COLOR=CX1F4E78 THICKNESS=2);
+    REFLINE 0 / AXIS=X LINEATTRS=(COLOR=BLACK THICKNESS=1.5 PATTERN=DOT) LABEL="Zero Diff";
+    XAXIS LABEL="Log Paired Payment Difference (Facility - Office)" GRID;
+    YAXIS LABEL="Percent of Procedures";
+    KEYLEGEND / LOCATION=INSIDE POSITION=TOPRIGHT;
+RUN;
