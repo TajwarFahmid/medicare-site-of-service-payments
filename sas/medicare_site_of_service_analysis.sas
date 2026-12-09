@@ -529,3 +529,42 @@ PROC SGPLOT DATA=proj.analytic_wide;
     YAXIS LABEL="Percent of Procedures";
     KEYLEGEND / LOCATION=INSIDE POSITION=TOPRIGHT;
 RUN;
+
+/* Figure 4: Clustered Boxplot of Log Charge Markup by Setting & Category (Q2) */
+TITLE1 "Figure 4: Charge Markup Ratio (Log Scale) by Service Category and Site of Service";
+PROC SGPLOT DATA=proj.analytic_long;
+    VBOX log_markup / CATEGORY=service_cat GROUP=setting_label GROUPDISPLAY=CLUSTER
+                      BOXWIDTH=0.7 MEANATTRS=(SYMBOL=DIAMOND COLOR=BLACK);
+    XAXIS LABEL="CPT / HCPCS Service Category";
+    YAXIS LABEL="Log Charge Markup [log(Submitted Charge / Allowed Amount)]" GRID;
+    KEYLEGEND / TITLE="Site of Service" LOCATION=OUTSIDE POSITION=BOTTOM;
+RUN;
+
+/* Figure 5: Interaction Profile Plot of Mean Log Markup with 95% CIs (Q2) */
+PROC MEANS DATA=proj.analytic_long NOPRINT NWAY;
+    CLASS service_cat setting_label;
+    VAR log_markup;
+    OUTPUT OUT=work.q2_profile MEAN=mean_log_markup LCLM=lcl UCLM=ucl;
+RUN;
+
+TITLE1 "Figure 5: Interaction Profile of Mean Log Charge Markup with 95% Confidence Intervals";
+PROC SGPLOT DATA=work.q2_profile;
+    SERIES X=service_cat Y=mean_log_markup / GROUP=setting_label 
+           MARKERS MARKERATTRS=(SYMBOL=CIRCLEFILLED SIZE=8) LINEATTRS=(THICKNESS=2.5);
+    SCATTER X=service_cat Y=mean_log_markup / GROUP=setting_label 
+            YERRORLOWER=lcl YERRORUPPER=ucl MARKERATTRS=(SIZE=0);
+    XAXIS LABEL="CPT / HCPCS Service Category";
+    YAXIS LABEL="Mean Log Charge Markup (95% CI)" GRID;
+    KEYLEGEND / TITLE="Site of Service" LOCATION=INSIDE POSITION=TOPLEFT;
+RUN;
+
+/* Figure 6: Proportion of Procedures with High Markup by Setting (Q3) */
+TITLE1 "Figure 6: Proportion of Procedures with High Markup by Setting";
+PROC SGPLOT DATA=work.q3;
+    VBAR setting / RESPONSE=high_num STAT=MEAN DATALABEL;
+    XAXIS LABEL="Place of Service (F= Facility, O= Office)";
+    YAXIS LABEL="Proportion with high markup";
+RUN;
+
+TITLE;
+ODS GRAPHICS OFF;
